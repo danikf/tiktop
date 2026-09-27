@@ -46,8 +46,8 @@ namespace tiktop
                 _connection.CreateParameter("interface", iface));
 
             return addresses
-                .Where(a => !(a.Disabled ?? false) && !a.Invalid)
-                .Select(a => ParseNetwork(a.Address))
+                .Where(a => !a.Disabled.GetValueOrDefault() && !a.Invalid.GetValueOrDefault())
+                .Select(a => ParseNetwork(a.Address.Value))
                 .OfType<IPNetwork>()
                 .ToList();
         }
