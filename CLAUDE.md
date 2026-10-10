@@ -15,7 +15,7 @@ msbuild tiktop.sln
 tiktop\bin\Debug\tiktop.exe
 ```
 
-NuGet restore happens automatically. The `tik4net` package (v4.0.0) provides the RouterOS API client. Since tik4net 4.0 the O/R mapper ships inside the `tik4net` package — do **not** add a separate `tik4net.objects` / `tik4net.entities` reference. Local dev builds (`CI` unset) use a `ProjectReference` to the tik4net source tree instead; the CI build (`CI=true`) uses the NuGet package.
+NuGet restore happens automatically. The `tik4net` package (v5.0.0-alpha) provides the RouterOS API client. Since tik4net 4.0 the O/R mapper ships inside the `tik4net` package — do **not** add a separate `tik4net.objects` / `tik4net.entities` reference. Local dev builds (`CI` unset) use a `ProjectReference` to the tik4net source tree instead; the CI build (`CI=true`) uses the NuGet package.
 
 ## Architecture
 
@@ -44,5 +44,6 @@ Data flows in one direction: MikroTik → DataStack → DataSnapshot → Visuali
 - `DataStackSection` uses `IsFinalized` as a signal; only finalized sections are included in snapshots or averages.
 - **API-SSL certificates:** RouterOS presents a self-signed cert. tik4net 4.0 rejects invalid certs by default (and `AllowInvalidCertificate` now applies to API-SSL, not just REST), so both connection sites (`MikrotikWrapper` ctor, `ConnectionConfig.FetchInterfaces`) build a `TikConnectionSetup { AllowInvalidCertificate = true }` instead of the bare `ConnectionFactory.OpenConnection` overload.
 - **Torch callback:** live streaming uses `ITikConnection.LoadWithCallback<ToolTorch>` (renamed from `LoadAsync` in tik4net 4.0).
+- **Entity fields (tik4net 5.0):** mapped entity properties are `TikField<T?>` (tracks absent/present/unparsed). Read strings via `.Value` (null when absent), numbers/bools via `.GetValueOrDefault()` (absent reads 0/false — same meaning as 4.x). Don't compare fields through `object.Equals` or `ToString()`. Timeouts are `TimeSpan` (e.g. `CancelAndJoin(TimeSpan)`).
 - There is a known copy-paste bug in `DataStack.AddRow`: `dstPort` is read from `items["src-port"]` instead of `items["dst-port"]`.
 - **TX/RX direction:** MikroTik torch reports TX/RX from the *interface's* perspective. On a WAN interface TX = upload (correct), but on a LAN interface TX = router→LAN client = download (inverted). The `x` key toggles `DataStack.SwapDirection`, which inverts TX/RX for flows where `src` is the local side. The setting is saved to the profile so it persists per router+interface combination.

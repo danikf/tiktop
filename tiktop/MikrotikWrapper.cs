@@ -120,7 +120,7 @@ namespace tiktop
         public void Dispose()
         {
             if (_torchCmd != null)
-                _torchCmd.CancelAndJoin(2000);
+                _torchCmd.CancelAndJoin(TimeSpan.FromSeconds(2));
 
             _connection.Close();
             _connection.Dispose();
