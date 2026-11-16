@@ -355,7 +355,9 @@ namespace tiktop
             {
                 var connType = useSsl ? TikConnectionType.ApiSsl : TikConnectionType.Api;
                 // tik4net 4.0: self-signed RouterOS certs are rejected unless opted in explicitly.
-                var setup = new TikConnectionSetup(cfg.Host, cfg.User, cfg.Pass)
+                // tik4net 5.0: the password is user input, so wrap it in TikPassword.Plain — otherwise a
+                // password beginning with dpapi:/plain: would be decoded and env:/file: would throw.
+                var setup = new TikConnectionSetup(cfg.Host, cfg.User, TikPassword.Plain(cfg.Pass))
                 {
                     Port = port,
                     AllowInvalidCertificate = true,

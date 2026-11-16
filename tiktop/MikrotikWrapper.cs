@@ -21,7 +21,9 @@ namespace tiktop
             var connType = useSsl ? TikConnectionType.ApiSsl : TikConnectionType.Api;
             // tik4net 4.0: AllowInvalidCertificate defaults to false and now also applies to API-SSL.
             // RouterOS presents a self-signed certificate by default, so it must be opted in explicitly.
-            var setup = new TikConnectionSetup(host, user, pass)
+            // tik4net 5.0: the password is user input — TikPassword.Plain stops dpapi:/plain:/env:/file:
+            // prefixes in it from being read as references.
+            var setup = new TikConnectionSetup(host, user, TikPassword.Plain(pass))
             {
                 Port = port,
                 AllowInvalidCertificate = true,
