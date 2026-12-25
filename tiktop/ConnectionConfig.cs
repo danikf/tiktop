@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using tik4net;
+using tik4net.Link;
 
 namespace tiktop
 {
@@ -363,12 +364,8 @@ namespace tiktop
                     AllowInvalidCertificate = true,
                 };
                 using var conn = setup.Create(connType);
-                var rows = conn.CreateCommand("/interface/print").ExecuteList("name", "default-name");
-                return rows
-                    .Select(r => (
-                        r.GetResponseField("name"),
-                        r.GetResponseFieldOrDefault("default-name", r.GetResponseField("name"))
-                    ))
+                return conn.Link.Interface.LoadAll()
+                    .Select(i => (Name: i.Name.Value ?? "", DefaultName: i.DefaultName.Value ?? i.Name.Value ?? ""))
                     .ToList();
             }
 

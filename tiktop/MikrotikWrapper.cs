@@ -6,8 +6,8 @@ using System.Net.Sockets;
 using System.Threading;
 using System.Threading.Tasks;
 using tik4net;
+using tik4net.Link;
 using tik4net.Objects;
-using tik4net.Objects.Ip;
 using tik4net.Objects.Tool;
 
 namespace tiktop
@@ -38,6 +38,8 @@ namespace tiktop
             // tik4net 5.0: a monitor is a Task stopped by a CancellationToken. The error callback became the task's
             // fault; nothing awaits the torch, so the continuation reports and observes it. A cancel (Dispose) or a
             // run that ends on its own (the connection closed) is not an error.
+            // Not on TikLink: Link.Tool.Torch takes only the interface. Without the port
+            // and address parameters torch does not break the traffic down to flows.
             _torchCts = new CancellationTokenSource();
             _torchTask = _connection.LoadWithCallbackAsync<ToolTorch>(
                 onItemCallback,
@@ -55,8 +57,7 @@ namespace tiktop
 
         public IReadOnlyList<IPNetwork> GetLocalNetworks(string iface)
         {
-            var addresses = _connection.LoadList<IpAddress>(
-                _connection.CreateParameter("interface", iface));
+            var addresses = _connection.Link.Ip.Address.LoadList(a => a.Interface == iface);
 
             return addresses
                 .Where(a => !a.Disabled.GetValueOrDefault() && !a.Invalid.GetValueOrDefault())

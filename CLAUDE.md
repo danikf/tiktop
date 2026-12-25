@@ -8,7 +8,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Build & Run
 
-This is a C# `net9.0` console application (SDK-style project). Build and run with the .NET SDK:
+This is a C# `net10.0` console application (SDK-style project). TikLink needs C# 14, the default for `net10.0`; building needs the **.NET 10 SDK or newer**:
 
 ```
 dotnet build
@@ -17,7 +17,7 @@ dotnet run --project tiktop -- --host 192.168.1.1 --user admin
 
 Set `CI=true` to build against the NuGet package (see below). Single-file publish commands are in `README.md`.
 
-NuGet restore happens automatically. The `tik4net` package (v5.0.0) provides the RouterOS API client. Since tik4net 4.0 the O/R mapper ships inside the `tik4net` package — do **not** add a separate `tik4net.objects` / `tik4net.entities` reference. Local dev builds (`CI` unset) use a `ProjectReference` to the tik4net source tree instead; the CI build (`CI=true`) uses the NuGet package.
+NuGet restore happens automatically. The `tik4net` package (v5.1.0-alpha) provides the RouterOS API client. Since tik4net 4.0 the O/R mapper ships inside the `tik4net` package — do **not** add a separate `tik4net.objects` / `tik4net.entities` reference. Local dev builds (`CI` unset) use a `ProjectReference` to the tik4net source tree instead; the CI build (`CI=true`) uses the NuGet package.
 
 ## Architecture
 
@@ -52,4 +52,6 @@ Data flows in one direction: MikroTik → DataStack → DataSnapshot → Visuali
 - **Torch monitor (tik4net 5.0):** live streaming uses `ITikConnection.LoadWithCallbackAsync<ToolTorch>(onRow, token, filters…)`, which returns a `Task`. `MikrotikWrapper` keeps a `CancellationTokenSource` + the task; the error callback is an `OnlyOnFaulted` continuation (a router error or lost connection faults the task; a cancel or a close does not), and `Dispose` cancels and waits up to 2 s. A row callback that throws ends the monitor, so `DataStack.AddRow` must not throw.
 - **Entity fields (tik4net 5.0):** mapped entity properties are `TikField<T?>` (tracks absent/present/unparsed). Read strings via `.Value` (null when absent), numbers/bools via `.GetValueOrDefault()` (absent reads 0/false — same meaning as 4.x). Don't compare fields through `object.Equals` or `ToString()`. Timeouts are `TimeSpan`; a zero or negative connection timeout throws (use `Timeout.InfiniteTimeSpan`).
 - **Passwords (tik4net 5.0):** `TikConnectionSetup`'s constructor reads `plain:`/`dpapi:` prefixes and refuses `env:`/`file:`. tiktop passwords are user input, so both connection sites pass `TikPassword.Plain(pass)`.
+- **TikLink (tik4net 5.1):** menu reads go through `connection.Link` (`using tik4net.Link;`): `Link.Ip.Address.LoadList(a => a.Interface == iface)`, `Link.Interface.LoadAll()`. The torch monitor stays on `LoadWithCallbackAsync<ToolTorch>`: `Link.Tool.Torch` takes only the interface name, and tiktop must send `port`, `src-address` and `dst-address` to get rows per flow.
+- **Torch ports (tik4net 5.1):** `ToolTorch.SrcPort`/`DstPort` are `TikField<TikServicePort?>`, null on a flow without ports (icmp). Use `.Value?.Number`; the text may be `443 (https)`, which `FormatHelper.FormatPort` does not recognise.
 - **TX/RX direction:** MikroTik torch reports TX/RX from the *interface's* perspective. On a WAN interface TX = upload (correct), but on a LAN interface TX = router→LAN client = download (inverted). The `x` key toggles `DataStack.SwapDirection`, which inverts TX/RX for flows where `src` is the local side. The setting is saved to the profile so it persists per router+interface combination.

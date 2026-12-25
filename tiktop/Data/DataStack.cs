@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Net;
 using tik4net.Objects;
@@ -89,10 +90,12 @@ namespace tiktop.Data
                 }
 
                 // tik4net 4.0 marks these torch fields nullable; a per-connection row always carries them.
+                // tik4net 5.1: a port is a TikServicePort; its text may carry the router's name ("443 (https)"), so take
+                // the number: it is a part of the flow key and what FormatHelper.FormatPort looks up.
                 string srcAddr = torch.SrcAddress.Value;
                 string dstAddr = torch.DstAddress.Value ?? "";
-                string srcPort = torch.SrcPort.Value ?? "";
-                string dstPort = torch.DstPort.Value ?? "";
+                string srcPort = torch.SrcPort.Value?.Number.ToString(CultureInfo.InvariantCulture) ?? "";
+                string dstPort = torch.DstPort.Value?.Number.ToString(CultureInfo.InvariantCulture) ?? "";
 
                 // Normalize: local address always stored as src so flows aggregate correctly.
                 if (_localNetworks.Count > 0 && IsLocal(dstAddr) && !IsLocal(srcAddr))
