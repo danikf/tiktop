@@ -38,16 +38,17 @@ namespace tiktop
             // tik4net 5.0: a monitor is a Task stopped by a CancellationToken. The error callback became the task's
             // fault; nothing awaits the torch, so the continuation reports and observes it. A cancel (Dispose) or a
             // run that ends on its own (the connection closed) is not an error.
-            // Not on TikLink: Link.Tool.Torch takes only the interface. Without the port
-            // and address parameters torch does not break the traffic down to flows.
             _torchCts = new CancellationTokenSource();
-            _torchTask = _connection.LoadWithCallbackAsync<ToolTorch>(
+            _torchTask = _connection.Link.Tool.Torch.MonitorAsync(
+                new ToolTorchOptions(iface)
+                {
+                    // RouterOS 6 splits the rows by flow only when these inputs are sent.
+                    Port = ToolTorchOptions.Any,
+                    SrcAddress = "0.0.0.0/0",
+                    DstAddress = "0.0.0.0/0",
+                },
                 onItemCallback,
-                _torchCts.Token,
-                _connection.CreateParameter("interface", iface),
-                _connection.CreateParameter("port", "any"),
-                _connection.CreateParameter("src-address", "0.0.0.0/0"),
-                _connection.CreateParameter("dst-address", "0.0.0.0/0"));
+                _torchCts.Token);
             _torchTask.ContinueWith(
                 t => onError?.Invoke(t.Exception!.InnerExceptions.Count == 1 ? t.Exception.InnerException! : t.Exception),
                 CancellationToken.None,

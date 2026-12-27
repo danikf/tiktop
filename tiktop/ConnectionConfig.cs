@@ -364,7 +364,7 @@ namespace tiktop
                     AllowInvalidCertificate = true,
                 };
                 using var conn = setup.Create(connType);
-                return conn.Link.Interface.LoadAll()
+                return conn.Link.Interface.LoadAll(i => i.Name, i => i.DefaultName)
                     .Select(i => (Name: i.Name.Value ?? "", DefaultName: i.DefaultName.Value ?? i.Name.Value ?? ""))
                     .ToList();
             }
