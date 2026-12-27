@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using tik4net;
+using tik4net.Link;
 
 namespace tiktop
 {
@@ -355,18 +356,16 @@ namespace tiktop
             {
                 var connType = useSsl ? TikConnectionType.ApiSsl : TikConnectionType.Api;
                 // tik4net 4.0: self-signed RouterOS certs are rejected unless opted in explicitly.
-                var setup = new TikConnectionSetup(cfg.Host, cfg.User, cfg.Pass)
+                // tik4net 5.0: the password is user input, so wrap it in TikPassword.Plain — otherwise a
+                // password beginning with dpapi:/plain: would be decoded and env:/file: would throw.
+                var setup = new TikConnectionSetup(cfg.Host, cfg.User, TikPassword.Plain(cfg.Pass))
                 {
                     Port = port,
                     AllowInvalidCertificate = true,
                 };
                 using var conn = setup.Create(connType);
-                var rows = conn.CreateCommand("/interface/print").ExecuteList("name", "default-name");
-                return rows
-                    .Select(r => (
-                        r.GetResponseField("name"),
-                        r.GetResponseFieldOrDefault("default-name", r.GetResponseField("name"))
-                    ))
+                return conn.Link.Interface.LoadAll(i => i.Name, i => i.DefaultName)
+                    .Select(i => (Name: i.Name.Value ?? "", DefaultName: i.DefaultName.Value ?? i.Name.Value ?? ""))
                     .ToList();
             }
 

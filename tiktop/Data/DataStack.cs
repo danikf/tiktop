@@ -1,7 +1,9 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Net;
+using tik4net.Objects;
 using tik4net.Objects.Tool;
 
 namespace tiktop.Data
@@ -78,33 +80,35 @@ namespace tiktop.Data
         {
             lock (_lockObj)
             {
-                if (string.IsNullOrEmpty(torch.SrcAddress))
+                if (string.IsNullOrEmpty(torch.SrcAddress.Value))
                 {
                     // On LAN interfaces torch TX = router→LAN = download; swap restores local perspective.
-                    AddTotalTraffic(torch.SectionNr,
-                        _swapDirection ? torch.Rx : torch.Tx,
-                        _swapDirection ? torch.Tx : torch.Rx);
+                    AddTotalTraffic(torch.SectionNr.GetValueOrDefault(),
+                        _swapDirection ? torch.Rx.GetValueOrDefault() : torch.Tx.GetValueOrDefault(),
+                        _swapDirection ? torch.Tx.GetValueOrDefault() : torch.Rx.GetValueOrDefault());
                     return;
                 }
 
                 // tik4net 4.0 marks these torch fields nullable; a per-connection row always carries them.
-                string srcAddr = torch.SrcAddress;
-                string dstAddr = torch.DstAddress ?? "";
-                string srcPort = torch.SrcPort ?? "";
-                string dstPort = torch.DstPort ?? "";
+                // tik4net 5.1: a port is a TikServicePort; its text may carry the router's name ("443 (https)"), so take
+                // the number: it is a part of the flow key and what FormatHelper.FormatPort looks up.
+                string srcAddr = torch.SrcAddress.Value;
+                string dstAddr = torch.DstAddress.Value ?? "";
+                string srcPort = torch.SrcPort.Value?.Number.ToString(CultureInfo.InvariantCulture) ?? "";
+                string dstPort = torch.DstPort.Value?.Number.ToString(CultureInfo.InvariantCulture) ?? "";
 
                 // Normalize: local address always stored as src so flows aggregate correctly.
                 if (_localNetworks.Count > 0 && IsLocal(dstAddr) && !IsLocal(srcAddr))
                     // dst confirmed local: swap so local is src, invert tx/rx
-                    AddIpTraffic(torch.SectionNr, dstAddr, dstPort, srcAddr, srcPort, torch.Rx, torch.Tx);
+                    AddIpTraffic(torch.SectionNr.GetValueOrDefault(), dstAddr, dstPort, srcAddr, srcPort, torch.Rx.GetValueOrDefault(), torch.Tx.GetValueOrDefault());
                 else if (_swapDirection && _localNetworks.Count > 0 && IsLocal(srcAddr) && !IsLocal(dstAddr))
                     // swap + src confirmed local (LAN interface): keep src as local, invert tx/rx only
-                    AddIpTraffic(torch.SectionNr, srcAddr, srcPort, dstAddr, dstPort, torch.Rx, torch.Tx);
+                    AddIpTraffic(torch.SectionNr.GetValueOrDefault(), srcAddr, srcPort, dstAddr, dstPort, torch.Rx.GetValueOrDefault(), torch.Tx.GetValueOrDefault());
                 else if (_swapDirection)
                     // swap + no confirmed local side (WAN/bridged): treat dst as local, invert tx/rx
-                    AddIpTraffic(torch.SectionNr, dstAddr, dstPort, srcAddr, srcPort, torch.Rx, torch.Tx);
+                    AddIpTraffic(torch.SectionNr.GetValueOrDefault(), dstAddr, dstPort, srcAddr, srcPort, torch.Rx.GetValueOrDefault(), torch.Tx.GetValueOrDefault());
                 else
-                    AddIpTraffic(torch.SectionNr, srcAddr, srcPort, dstAddr, dstPort, torch.Tx, torch.Rx);
+                    AddIpTraffic(torch.SectionNr.GetValueOrDefault(), srcAddr, srcPort, dstAddr, dstPort, torch.Tx.GetValueOrDefault(), torch.Rx.GetValueOrDefault());
             }
         }
 

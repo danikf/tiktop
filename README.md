@@ -35,7 +35,7 @@ TOTAL:cur:   5.3Mb   peak:  12.4Mb    3.8Mb   3.7Mb   3.4Mb   8.2Gb
 - **Auto-detect SSL / plain API** — when no explicit `--ssl`/`--no-ssl` flag is given, tries SSL (port 8729) first with a 3 s timeout, falls back to plain API (port 8728); shows a step-by-step RouterOS setup guide if neither connects
 - **Dynamic layout** — adapts to terminal width and height automatically
 - **Friendly error messages** — connection refused, authentication failure, SSL errors, with inline RouterOS setup guide on connection failure
-- **Cross-platform** — Windows, Linux, macOS (.NET 9+)
+- **Cross-platform** — Windows, Linux, macOS (.NET 10+)
 
 ## RouterOS setup
 
@@ -97,7 +97,7 @@ tiktop --host 192.168.1.1 --user monitor --pass secret
 
 ## Requirements
 
-- **.NET 9** runtime (not needed for pre-built self-contained binaries)
+- **.NET 10** runtime (not needed for pre-built self-contained binaries)
 - **MikroTik router** with RouterOS API configured (see above)
 - Network reachability to the router API port (default: 8729 SSL / 8728 plain)
 
@@ -108,7 +108,7 @@ tiktop --host 192.168.1.1 --user monitor --pass secret
 ```bash
 git clone <repo>
 cd tiktop/tiktop
-dotnet build
+dotnet build   # needs the .NET 10 SDK or newer
 dotnet run -- --host 192.168.1.1 --user admin
 ```
 

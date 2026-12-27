@@ -1,6 +1,6 @@
 # tiktop – Development Roadmap
 
-Cílem je konzolová aplikace podobná `iftop`, která se připojí na MikroTik router přes tik4net, streamuje data z `/tool/torch`, resolvuje DNS jména protistrany a vše zobrazuje v terminálu. Běží na Windows i Linuxu (.NET 9+).
+Cílem je konzolová aplikace podobná `iftop`, která se připojí na MikroTik router přes tik4net, streamuje data z `/tool/torch`, resolvuje DNS jména protistrany a vše zobrazuje v terminálu. Běží na Windows i Linuxu (.NET 10+).
 
 ---
 

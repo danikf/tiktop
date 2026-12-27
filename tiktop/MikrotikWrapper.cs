@@ -3,10 +3,11 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Net;
 using System.Net.Sockets;
+using System.Threading;
 using System.Threading.Tasks;
 using tik4net;
+using tik4net.Link;
 using tik4net.Objects;
-using tik4net.Objects.Ip;
 using tik4net.Objects.Tool;
 
 namespace tiktop
@@ -14,14 +15,17 @@ namespace tiktop
     public class MikrotikWrapper: IDisposable
     {
         ITikConnection _connection;
-        ITikCommand? _torchCmd;
+        CancellationTokenSource? _torchCts;
+        Task? _torchTask;
 
         public MikrotikWrapper(string host, string user, string pass, bool useSsl = true, int port = 8729)
         {
             var connType = useSsl ? TikConnectionType.ApiSsl : TikConnectionType.Api;
             // tik4net 4.0: AllowInvalidCertificate defaults to false and now also applies to API-SSL.
             // RouterOS presents a self-signed certificate by default, so it must be opted in explicitly.
-            var setup = new TikConnectionSetup(host, user, pass)
+            // tik4net 5.0: the password is user input — TikPassword.Plain stops dpapi:/plain:/env:/file:
+            // prefixes in it from being read as references.
+            var setup = new TikConnectionSetup(host, user, TikPassword.Plain(pass))
             {
                 Port = port,
                 AllowInvalidCertificate = true,
@@ -31,23 +35,34 @@ namespace tiktop
 
         public void StartListening(string iface, Action<ToolTorch> onItemCallback, Action<Exception>? onError = null)
         {
-            _torchCmd = _connection.LoadWithCallback<ToolTorch>(
+            // tik4net 5.0: a monitor is a Task stopped by a CancellationToken. The error callback became the task's
+            // fault; nothing awaits the torch, so the continuation reports and observes it. A cancel (Dispose) or a
+            // run that ends on its own (the connection closed) is not an error.
+            _torchCts = new CancellationTokenSource();
+            _torchTask = _connection.Link.Tool.Torch.MonitorAsync(
+                new ToolTorchOptions(iface)
+                {
+                    // RouterOS 6 splits the rows by flow only when these inputs are sent.
+                    Port = ToolTorchOptions.Any,
+                    SrcAddress = "0.0.0.0/0",
+                    DstAddress = "0.0.0.0/0",
+                },
                 onItemCallback,
-                ex => onError?.Invoke(ex),
-                _connection.CreateParameter("interface", iface),
-                _connection.CreateParameter("port", "any"),
-                _connection.CreateParameter("src-address", "0.0.0.0/0"),
-                _connection.CreateParameter("dst-address", "0.0.0.0/0"));
+                _torchCts.Token);
+            _torchTask.ContinueWith(
+                t => onError?.Invoke(t.Exception!.InnerExceptions.Count == 1 ? t.Exception.InnerException! : t.Exception),
+                CancellationToken.None,
+                TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
+                TaskScheduler.Default);
         }
 
         public IReadOnlyList<IPNetwork> GetLocalNetworks(string iface)
         {
-            var addresses = _connection.LoadList<IpAddress>(
-                _connection.CreateParameter("interface", iface));
+            var addresses = _connection.Link.Ip.Address.LoadList(a => a.Interface == iface);
 
             return addresses
-                .Where(a => !(a.Disabled ?? false) && !a.Invalid)
-                .Select(a => ParseNetwork(a.Address))
+                .Where(a => !a.Disabled.GetValueOrDefault() && !a.Invalid.GetValueOrDefault())
+                .Select(a => ParseNetwork(a.Address.Value))
                 .OfType<IPNetwork>()
                 .ToList();
         }
@@ -119,8 +134,13 @@ namespace tiktop
 
         public void Dispose()
         {
-            if (_torchCmd != null)
-                _torchCmd.CancelAndJoin(2000);
+            if (_torchCts != null && _torchTask != null)
+            {
+                _torchCts.Cancel();
+                try { _torchTask.Wait(TimeSpan.FromSeconds(2)); }
+                catch (AggregateException) { } // cancelled or faulted — the fault was already reported via onError
+                _torchCts.Dispose();
+            }
 
             _connection.Close();
             _connection.Dispose();
